@@ -6,7 +6,7 @@ topics: ["ai", "security", "llm", "mcp", "prompt-injection"]
 published: true
 ---
 
-![](/images/zenn-prompt-injection)
+![](/images/zenn_prompt_injection.png)
 
 ## はじめに
 

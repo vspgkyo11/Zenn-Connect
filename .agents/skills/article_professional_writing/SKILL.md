@@ -156,6 +156,7 @@ description: このリポジトリの Zenn 記事を「私らしい」文体で�
 
 - 下書きは `articles/<slug>.md` に `published: false` で保存する。新規ファイルの作り方とスラッグは [docs/repository_guide.md](../../../docs/repository_guide.md) §3・§4。`drafts/` は本人がそこでと言ったときに使う
 - 定型フッターは、`---` で区切り、直近の公開記事（例 `articles/202612-security-ai-hidden-text-github.md`）から写す
+- ヘッダー画像は `.claude/skills/zenn-thumbnail/SKILL.md` の手順で作り、frontmatter の直後に埋め込む。本文が固まってから作る
 
 仕上げの前に、次を見直します。
 

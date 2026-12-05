@@ -5,6 +5,7 @@ type: "tech" # tech: 技術記事 / idea: アイデア
 topics: ["ai", "security", "llm", "hallucination"]
 published: false
 ---
+![](/images/zenn_misinformation.jpg)
 
 ## はじめに
 
