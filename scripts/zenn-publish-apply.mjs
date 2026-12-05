@@ -18,6 +18,9 @@
 //   --no-verify-url        push 後に公開URLが 200 を返すまで待つ確認を省略
 //   --headed               ブラウザを表示して実行（ログインで 2 段階認証が要る時など）
 //
+// 公開の commit には、本文が参照する /images/ 配下の未追跡・変更ありの画像も含める（zenn-article-images.mjs）。
+// 参照先が無い・3MB を超えるなどの画像があれば、push せずに止まる。
+//
 // 設定はリポジトリ直下の .env.zenn-publish（git管理外）または環境変数で与える。
 // 雛形: .env.zenn-publish.example
 
@@ -26,6 +29,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { inspectArticleImages } from "./zenn-article-images.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const ARTICLES_DIR = join(ROOT, "articles");
@@ -209,11 +213,56 @@ function resolveCategory(opts, article) {
   fail(`topics (${article.topics.join(", ")}) からカテゴリーを推定できません。--category で指定してください`);
 }
 
-// ───────────────────────── git: 公開フラグ変更 → commit → push ─────────────────────────
+// ───────────────────────── git: 公開フラグ変更 → commit（記事＋参照画像） → push ─────────────────────────
 
 function preflightGit() {
   const branch = git("rev-parse", "--abbrev-ref", "HEAD");
   if (branch !== CONFIG.branch) fail(`現在のブランチが ${branch} です。${CONFIG.branch} に切り替えてから実行してください`);
+}
+
+// 公開で commit / push するものを調べる（何も変更しない）
+async function planPublish(article, { publishedAt }) {
+  const current = readFrontMatter(article.file);
+  const rel = `articles/${article.slug}.md`;
+  const upstream = `origin/${CONFIG.branch}`;
+  // published: true で予約指定も無ければ、front matter は書き換えない
+  const keepText = current.published && !publishedAt;
+
+  let text = current.text;
+  if (!keepText) {
+    text = text.replace(/^published:\s*\S+.*$/m, "published: true");
+    if (publishedAt) {
+      const { y, m, d, hh, mm } = jstParts(publishedAt);
+      const line = `published_at: ${y}-${m}-${d} ${hh}:${mm}`;
+      text = /^published_at:/m.test(text)
+        ? text.replace(/^published_at:.*$/m, line)
+        : text.replace(/^published: true$/m, `published: true\n${line}`);
+    }
+  }
+
+  const dirty = Boolean(git("status", "--porcelain", "--", rel));
+  const unpushed = Boolean(git("log", `${upstream}..HEAD`, "--oneline", "--", rel));
+  const images = await inspectArticleImages({ root: ROOT, markdown: current.text, upstream });
+  const pending = [
+    (dirty || images.toCommit.length > 0) && "未コミットの変更",
+    (unpushed || images.unpushed.length > 0) && "未 push のコミット",
+  ].filter(Boolean);
+  return { rel, text, keepText, pending, images, needsPush: !keepText || pending.length > 0 };
+}
+
+function reportImages({ images, needsPush }) {
+  const list = (title, paths) => {
+    console.log(`${title}: ${paths.length ? `${paths.length} 件` : "なし"}`);
+    for (const p of paths) console.log(`  - ${p}`);
+  };
+  list("commit に含める画像", images.toCommit);
+  if (images.unpushed.length) list("commit 済み・未 push の画像", images.unpushed);
+  for (const src of images.outside) log(`⚠️ images/ の外を指す画像参照は commit しません: ${src}`);
+  if (!images.problems.length) return;
+  const detail = images.problems.map((p) => `  - ${p}`).join("\n");
+  if (needsPush) fail(`画像に問題があるため中止します（push していません）:\n${detail}`);
+  // 今回 push するものが無い公開済み記事は、止めずに知らせるだけにする
+  log(`⚠️ 公開済みの記事の画像に問題があります:\n${detail}`);
 }
 
 async function publishArticle(article, { publishedAt, dryRun }) {
@@ -221,48 +270,33 @@ async function publishArticle(article, { publishedAt, dryRun }) {
   log(`🔄 git pull --ff-only origin ${CONFIG.branch}`);
   if (!dryRun) git("pull", "--ff-only", "origin", CONFIG.branch);
 
-  const current = readFrontMatter(article.file);
-  const rel = `articles/${article.slug}.md`;
-  if (current.published && !publishedAt) {
-    // published: true でも、未コミットの変更や未 push のコミットが残っていれば公開されない。
-    // 「フラグだけ true にして commit/push を忘れた」状態を拾って完了させる。
-    const dirty = git("status", "--porcelain", "--", rel);
-    const unpushed = git("log", `origin/${CONFIG.branch}..HEAD`, "--oneline", "--", rel);
-    if (!dirty && !unpushed) {
-      log(`ℹ️  ${article.slug} は既に published: true で、commit / push も済んでいます。git 工程はスキップします`);
-      return;
-    }
-    log(`⚠️ ${article.slug} は published: true ですが、${dirty ? "未コミットの変更" : "未 push のコミット"}があります。続きを実行します`);
-    if (dryRun) {
-      log("🧪 [dry-run] commit / push する予定");
-      return;
-    }
-    if (dirty) {
-      git("add", rel);
-      git("commit", "-m", `publish: ${article.slug}`, "--", rel);
-      log(`✅ commit: publish: ${article.slug}`);
-    }
-    await pushWithRetry();
+  const plan = await planPublish(article, { publishedAt });
+  // 画像に問題があれば、記事を書き換える前にここで止まる
+  reportImages(plan);
+  if (!plan.needsPush) {
+    log(`ℹ️  ${article.slug} は既に published: true で、commit / push も済んでいます。git 工程はスキップします`);
     return;
   }
-
-  let text = current.text.replace(/^published:\s*\S+.*$/m, "published: true");
-  if (publishedAt) {
-    const { y, m, d, hh, mm } = jstParts(publishedAt);
-    const line = `published_at: ${y}-${m}-${d} ${hh}:${mm}`;
-    text = /^published_at:/m.test(text)
-      ? text.replace(/^published_at:.*$/m, line)
-      : text.replace(/^published: true$/m, `published: true\n${line}`);
-  }
+  // published: true でも、未コミットの変更や未 push のコミットが残っていれば公開されない。
+  // 「フラグだけ true にして commit/push を忘れた」「画像だけ commit し忘れた」状態を拾って完了させる。
+  if (plan.keepText) log(`⚠️ ${article.slug} は published: true ですが、${plan.pending.join("と")}があります。続きを実行します`);
   if (dryRun) {
-    log(`🧪 [dry-run] articles/${article.slug}.md を published: true に変更して push する予定`);
+    log(
+      plan.keepText
+        ? "🧪 [dry-run] commit / push する予定"
+        : `🧪 [dry-run] ${plan.rel} を published: true に変更して push する予定`
+    );
     return;
   }
 
-  writeFileSync(article.file, text);
-  git("add", rel);
-  git("commit", "-m", `publish: ${article.slug}`, "--", rel);
-  log(`✅ commit: publish: ${article.slug}`);
+  if (!plan.keepText) writeFileSync(article.file, plan.text);
+  const paths = [plan.rel, ...plan.images.toCommit].map((p) => `:(literal)${p}`);
+  // 予約公開の再実行などで差分が無い場合は、commit を飛ばして push だけ行う
+  if (git("status", "--porcelain", "--", ...paths)) {
+    git("add", "--", ...paths);
+    git("commit", "-m", `publish: ${article.slug}`, "--", ...paths);
+    log(`✅ commit: publish: ${article.slug}`);
+  }
 
   await pushWithRetry();
 }
@@ -619,6 +653,8 @@ async function cmdRun(opts, { checkOnly = false } = {}) {
   if (!opts["skip-git"]) {
     preflightGit();
     if (article.published && !opts.reserve) log(`ℹ️  ${article.slug} は既に公開済みです`);
+    // 画像の不足やサイズ超過も、待機やフォーム確認の前に止める（check / dry-run の一覧もここで出る）
+    reportImages(await planPublish(article, { publishedAt: opts.reserve ? runAt : undefined }));
   }
   if (!opts["skip-form"]) await checkFormAccess({ headed });
   if (checkOnly) return;
@@ -654,7 +690,7 @@ try {
       await cmdRun(opts);
       break;
     default:
-      console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 22).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
+      console.log(readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").slice(1, 25).map((l) => l.replace(/^\/\/ ?/, "")).join("\n"));
   }
 } catch (e) {
   fail(e.message);

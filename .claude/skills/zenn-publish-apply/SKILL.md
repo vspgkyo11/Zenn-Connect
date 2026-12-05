@@ -43,7 +43,11 @@ description: Zenn 記事を公開（published: true → commit → push origin m
 
 ### 3. 実行内容を提示して承認を得る
 push とフォーム送信は取り消しが難しい外部操作。以下を表で見せて OK をもらってから実行する。
-記事 slug / タイトル / 公開URL / 公開日時 / カテゴリー / 実行パターン
+記事 slug / タイトル / 公開URL / 公開日時 / カテゴリー / 実行パターン / commit に含める画像
+
+画像の一覧は `check`（または `--dry-run`）の「commit に含める画像」に出る。
+公開の commit には、本文が `![](/images/...)` で参照している未追跡・変更ありの画像も自動で入る
+（コードブロック内の見本、参照されていないファイルは入らない）。画像を手で `git add` する必要はない。
 
 ### 4. 実行パターン
 
@@ -97,6 +101,9 @@ Mac をスリープさせず、ターミナルも閉じないこと。
 | 公開URLが 200 にならない | 予約公開の時刻前か Zenn の同期待ち。`published_at` と push 状況を確認 |
 | 「公開URLの反映を待機」が長い | 最大10分待つ。1分ごとに HTTP ステータスと経過秒数が出る。先に `git log origin/main -3` で `publish:` コミットが push 済みか確認し、済みなら Zenn 側の取り込み待ち。10分超えたら Zenn ダッシュボードで記事の状態を見る |
 | `published: true` だけ変えて commit / push を忘れた | スクリプトが未コミット・未 push を検出して commit / push する（公開済みなら git 工程を丸ごとスキップする旧挙動は修正済み） |
+| 公開ページに画像が出ない（画像の commit 忘れ） | 公開済み記事でも `run --slug <slug> --skip-form --category "<カテゴリー>"` で、未コミット・未 push の参照画像が commit / push される（承認を得てから実行） |
+| `画像に問題があるため中止します` | 表示されたパスを確認する。参照先が無い（大文字小文字違いを含む）・3MB 超・`.gitignore` で除外、のいずれか。記事や画像の直し方はユーザーに確認する |
+| `zenn-markdown-html を読み込めません` | `npm install` を実行する |
 
 ## 設定
 リポジトリ直下の `.env.zenn-publish`（git 管理外。雛形は `.env.zenn-publish.example`）で

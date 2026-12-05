@@ -1,6 +1,6 @@
 # 記事公開＆記事申請フォーム送信の手順
 
-Zenn 記事の公開（`published: true` → commit → push）と、社内の記事申請 Google Form
+Zenn 記事の公開（`published: true` → 記事と参照画像を commit → push）と、社内の記事申請 Google Form
 「記事申請お申し込み」への申請を `scripts/zenn-publish-apply.mjs` で自動化しています。
 Claude Code からはスキル `/zenn-publish-apply` で呼び出せます。
 
@@ -36,6 +36,21 @@ npm run publish:apply -- login
 - `--at` に未来の時刻を付けて `--reserve` を付けないと、その時刻まで**待機**する（Mac のスリープ厳禁）。
 - 予約公開を取りやめて今すぐ公開したいときは、記事の `published_at:` 行を削除して push する。
 - スクリーンショットは `.zenn-publish/` に保存される（`*-filled.png` 入力後 / `*-submitted.png` 送信後 / `*-error.png` 失敗時）。
+
+### 画像の扱い
+
+公開時の commit には、記事ファイルに加えて **本文が `![](/images/...)` で参照している画像のうち、未追跡または変更のあるもの**を含める
+（サブフォルダと `=600x` の幅指定にも対応）。コードブロック・インラインコード内の見本、`images/` の外を指す参照、
+参照されていないファイルは含めない。
+
+- `check` と `--dry-run` で「commit に含める画像」の一覧を確認できる。
+- `published: true` の記事でも、参照画像に未コミット・未 push があれば commit / push する（予約公開 `--reserve` も同じ）。
+- 次の場合は、記事を書き換える前にエラーで止まる（push しない）。
+  - 参照先のファイルが無い（ファイル名の大文字小文字違いを含む）
+  - 画像が 3MB を超える（[Zenn の上限](https://zenn.dev/zenn/articles/deploy-github-images)。3 × 1024 × 1024 バイトで判定）
+  - 画像が `.gitignore` で除外されている、または git に同じ名前で登録されていない
+- ただし、push するものが無い公開済み記事では、止めずに警告だけ出す。
+- `--skip-git` では画像を確認しない。
 
 ## 3. フォームの入力内容
 
