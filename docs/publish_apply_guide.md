@@ -64,6 +64,7 @@ npm run publish:apply -- login
 | 既に作成済みの記事URLの添付 | `https://zenn.dev/ykbone/articles/<slug>` |
 | 記事カテゴリー | `--category`（**単一選択**。省略時は topics から推定） |
 | 質問・要望など | 空欄 |
+| Instagramへの掲載可否 | 掲載 OK（`FORM_INSTAGRAM` で変更可。2026-12 に追加された必須の質問） |
 | 回答のコピーを自分宛に送信する | 必ず ON（控えメールで送信完了を確認するため） |
 
 カテゴリーの選択肢: 最新技術トレンド / チュートリアル・ハウツー / プログラミング言語 / フロントエンド開発 /

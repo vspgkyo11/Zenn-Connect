@@ -47,6 +47,8 @@ const CONFIG = {
   formEmail: process.env.FORM_EMAIL || "yuichi.kobayashi@onewedge.co.jp",
   formName: process.env.FORM_NAME || "小林 勇一",
   applicationType: process.env.FORM_APPLICATION_TYPE || "新規申請",
+  // 2026-12 にフォームへ追加された必須の質問。本人の判断で既定は「掲載 OK」
+  instagram: process.env.FORM_INSTAGRAM || "掲載 OK",
   googleEmail: process.env.GOOGLE_ACCOUNT_EMAIL || process.env.FORM_EMAIL || "yuichi.kobayashi@onewedge.co.jp",
   googlePassword: process.env.GOOGLE_ACCOUNT_PASSWORD || "",
   profileDir: process.env.ZENN_PUBLISH_PROFILE_DIR || join(homedir(), ".zenn-publish", "chrome-profile"),
@@ -542,6 +544,7 @@ async function submitForm({ article, url, postDate, category, dryRun, headed }) 
       ["記事のタイトル", (q) => fillText(q, article.title)],
       ["記事URL", (q) => fillText(q, url)],
       ["記事カテゴリー", (q) => choose(q, "radio", category)],
+      ["Instagramへの掲載可否", (q) => choose(q, "radio", CONFIG.instagram)],
     ];
     const done = new Set();
     let copyEnabled = false;
@@ -634,7 +637,8 @@ function summarize({ article, url, runAt, category, opts }) {
       `申請種別    : ${CONFIG.applicationType}`,
       `氏名/メール : ${CONFIG.formName} / ${CONFIG.formEmail}`,
       `カテゴリー  : ${category}`,
-      `工程        : ${opts["skip-git"] ? "" : "git公開 "}${opts["skip-form"] ? "" : "フォーム送信"}${opts["dry-run"] ? " (dry-run)" : ""}`,
+      `Instagram   : ${CONFIG.instagram}`,
+      `工程     : ${opts["skip-git"] ? "" : "git公開 "}${opts["skip-form"] ? "" : "フォーム送信"}${opts["dry-run"] ? " (dry-run)" : ""}`,
       "──────────────────────────",
     ].join("\n")
   );
