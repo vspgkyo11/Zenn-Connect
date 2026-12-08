@@ -43,8 +43,8 @@ flowchart LR
     A["issue・PR・READMEの<br/>生のMarkdown<br/>（HTMLコメントを含む）"] --> B["GitHubの画面<br/>コメントは表示されない"]
     A --> C["生のMarkdownを受け取る<br/>AIエージェント<br/>コメントも読み取る"]
     B --> D["人間は<br/>見えた文章だけを読む"]
-    style A fill:#fff4d6,stroke:#c9a227
-    style C fill:#fdd,stroke:#333
+
+
 ```
 
 論文は、これを「同じissueを、人間とエージェントが別の文書として読む」と表現しています。

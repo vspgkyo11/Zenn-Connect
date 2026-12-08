@@ -75,10 +75,10 @@ location /blog/ {
 ```mermaid
 graph LR
     A["①静的HTMLを配信"] --> B["②WordPressのファイルを退避"] --> C["③nginxからPHPルーティングを除去"] --> D["④旧URLの301を投入"]
-    style A fill:#ffd,stroke:#333
-    style B fill:#ffd,stroke:#333
-    style C fill:#ffd,stroke:#333
-    style D fill:#ffd,stroke:#333
+    style A fill:#ffd,stroke:#333,color:#1a1a1a
+    style B fill:#ffd,stroke:#333,color:#1a1a1a
+    style C fill:#ffd,stroke:#333,color:#1a1a1a
+    style D fill:#ffd,stroke:#333,color:#1a1a1a
 ```
 
 ### 順序を固定した理由: ②が③より先

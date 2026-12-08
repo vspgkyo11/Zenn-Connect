@@ -48,8 +48,8 @@ flowchart LR
     A["検索結果・スポンサー枠"] --> B["本物のドメイン上の<br/>AI共有会話・Custom GPT<br/>（攻撃者が作ったもの）"]
     B --> C["コマンドをコピーして<br/>ターミナルに貼る"]
     C --> D["手元のマルウェアが起動<br/>SSH鍵・パスワード・<br/>ブラウザの情報などを送信"]
-    style B fill:#fff4d6,stroke:#c9a227
-    style C fill:#fdd,stroke:#333
+    style B fill:#fff4d6,stroke:#c9a227,color:#1a1a1a
+    style C fill:#fdd,stroke:#333,color:#1a1a1a
 ```
 
 これらの報告から見えてくるのは、AIが勝手に悪意のあるコマンドを出したというより、攻撃者が作った会話や画面が、本物のドメイン（chatgpt.com や claude.ai）の上で公開されている、という形のようです。

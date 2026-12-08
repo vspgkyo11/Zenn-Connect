@@ -69,8 +69,8 @@ graph LR
     USER -->|切替前はこちらを参照| OLD
     USER -.->|検証できたらこちらへ向け替え| NEW
     OLD ==>|設定・配信ファイルをコピー| NEW
-    style OLD fill:#dfd,stroke:#333
-    style NEW fill:#ffd,stroke:#333
+    style OLD fill:#dfd,stroke:#333,color:#1a1a1a
+    style NEW fill:#ffd,stroke:#333,color:#1a1a1a
 ```
 
 今回の構成では、作業は次の流れに集約できました。

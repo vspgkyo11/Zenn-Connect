@@ -68,12 +68,12 @@ Docker Sandboxesは、独自のVMMを実装しています。
 graph LR
     subgraph "Docker socketマウント"
         A1[エージェント] -->|ホストのdockerdを直接操作| A2[ホストのDockerデーモン]
-        style A2 fill:#fdd,stroke:#333
+        style A2 fill:#fdd,stroke:#333,color:#1a1a1a
     end
     subgraph "Docker Sandboxes"
         B1[エージェント] --> B2[専用マイクロVM]
         B2 --> B3[独自カーネル / 独自dockerd / 独自ネットワーク]
-        style B3 fill:#dfd,stroke:#333
+        style B3 fill:#dfd,stroke:#333,color:#1a1a1a
     end
 ```
 

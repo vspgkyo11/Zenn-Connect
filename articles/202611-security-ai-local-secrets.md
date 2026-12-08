@@ -48,9 +48,9 @@ flowchart LR
     subgraph S["学習の設定で変わるのは、ここだけ"]
         B --> C{"学習に使う？"}
     end
-    style S fill:#fff4d6,stroke:#c9a227
-    style B fill:#fdd,stroke:#333
-    style E fill:#fdd,stroke:#333
+    style S fill:#fff4d6,stroke:#c9a227,color:#1a1a1a
+    style B fill:#fdd,stroke:#333,color:#1a1a1a
+    style E fill:#fdd,stroke:#333,color:#1a1a1a
 ```
 
 :::message
@@ -86,8 +86,8 @@ flowchart LR
     end
     P -->|"送信"| V
     P -->|"連携先に渡した内容"| M
-    style V fill:#fdd,stroke:#333
-    style M fill:#fdd,stroke:#333
+    style V fill:#fdd,stroke:#333,color:#1a1a1a
+    style M fill:#fdd,stroke:#333,color:#1a1a1a
 ```
 
 チームプランで約束されるのは「学習に使わない」ことで、情報が自社の外に出ないことではありません。
@@ -135,9 +135,9 @@ flowchart LR
     C -->|"判定の外の書き方<br/>（grep -r、スクリプトなど）"| D["サンドボックス<br/>OSの段階で範囲を区切る"]
     D -->|"範囲の外"| X
     D -->|"範囲の中"| F["ファイル・ネットワーク"]
-    style B fill:#fff4d6,stroke:#c9a227
-    style X fill:#dfd,stroke:#333
-    style F fill:#fdd,stroke:#333
+    style B fill:#fff4d6,stroke:#c9a227,color:#1a1a1a
+    style X fill:#dfd,stroke:#333,color:#1a1a1a
+    style F fill:#fdd,stroke:#333,color:#1a1a1a
 ```
 
 私は、複数のプロジェクトで同じ守りを効かせたくて、このうち `permissions.deny` とフックを共通の設定として用意しています。ポイントは、`.env.example` のような見本のファイルは読めるように残していることです。広く止めすぎると、誤検知が増えて、設定が形だけになってしまうからです。
