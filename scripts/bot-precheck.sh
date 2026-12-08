@@ -1,39 +1,52 @@
 #!/bin/sh
 # Orca の自動化（zenn-writer ボット）の事前チェック。終了コード 0 なら実行、それ以外は今回の実行を飛ばす。
 #
-#   sh scripts/bot-precheck.sh monday [YYYY-MM-DD]   候補出し: 今日（月曜）が 1〜21 日なら実行
-#   sh scripts/bot-precheck.sh friday [YYYY-MM-DD]   未公開リマインド: その週の月曜が 1〜21 日で、
-#                                                     月曜以降に「publish: 」の commit が無ければ実行
+#   sh scripts/bot-precheck.sh start  [YYYY-MM-DD]   候補出し: 第1〜3週の、週の最初の当月の平日なら実行
+#   sh scripts/bot-precheck.sh friday [YYYY-MM-DD]   未公開リマインド: 第1〜3週で、その週の当月分に
+#                                                     「publish: 」の commit が無ければ実行
 #
-# 第1〜3週 = 月曜が 1〜21 日の週（どの月も3週ある）。日付の引数はテスト用（省略時は今日）。macOS の date を使う。
+# 週の数え方（社内の記事申請に合わせる）:
+#   - 週は月〜金。その週の金曜が 1〜7 日なら第1週、8〜14 日なら第2週、15〜21 日なら第3週
+#   - 当月の日だけを数える。例: 2026-12 の第1週は 12/1〜12/4（11/30 は含まない）
+# 日付の引数はテスト用（省略時は今日）。macOS の date を使う。
 
 set -u
 mode="${1:-}"
 today="${2:-$(date +%Y-%m-%d)}"
 root="$(cd "$(dirname "$0")/.." && pwd)"
 
-day_of_month() { date -j -f %Y-%m-%d "$1" +%d | sed 's/^0//'; }
+shift_days() { date -j -v"$2"d -f %Y-%m-%d "$1" +%Y-%m-%d; }
 weekday() { date -j -f %Y-%m-%d "$1" +%u; } # 1=月曜 … 7=日曜
 
+wd="$(weekday "$today")"
+monday="$(shift_days "$today" "-$((wd - 1))")"
+friday="$(shift_days "$monday" +4)"
+friday_day="$(echo "$friday" | cut -c9-10 | sed 's/^0//')"
+month_first="$(echo "$friday" | cut -c1-7)-01"
+week_no="$(((friday_day - 1) / 7 + 1))"
+
 case "$mode" in
-monday)
-  [ "$(weekday "$today")" = 1 ] || { echo "skip: $today は月曜ではありません"; exit 1; }
-  [ "$(day_of_month "$today")" -le 21 ] || { echo "skip: $today は第4週以降です"; exit 1; }
-  echo "run: $today は第1〜3週の月曜です"
+start)
+  [ "$wd" -le 5 ] || { echo "skip: ${today} は平日ではありません"; exit 1; }
+  [ "$(echo "$today" | cut -c1-7)" = "$(echo "$friday" | cut -c1-7)" ] || { echo "skip: ${today} は翌月の第1週に入る前の、前の月の日です"; exit 1; }
+  [ "$week_no" -le 3 ] || { echo "skip: ${today} は第4週以降です"; exit 1; }
+  [ "$wd" = 1 ] || [ "$today" = "$month_first" ] || { echo "skip: ${today} は週の最初の平日ではありません"; exit 1; }
+  echo "run: ${today} は第${week_no}週の最初の平日です"
   ;;
 friday)
-  wd="$(weekday "$today")"
-  monday="$(date -j -v-"$((wd - 1))"d -f %Y-%m-%d "$today" +%Y-%m-%d)"
-  [ "$(day_of_month "$monday")" -le 21 ] || { echo "skip: 週の月曜 $monday が第4週以降です"; exit 1; }
-  hit="$(git -C "$root" log main --since="$monday 00:00" --until="$today 23:59:59" --grep='^publish: ' --format='%h %s' -1)"
+  [ "$week_no" -le 3 ] || { echo "skip: ${today} の週は第4週以降です"; exit 1; }
+  since="$monday"
+  # 週の月曜が前の月なら、当月の 1 日から数える
+  [ "$(echo "$monday" | cut -c1-7)" = "$(echo "$friday" | cut -c1-7)" ] || since="$month_first"
+  hit="$(git -C "$root" log main --since="$since 00:00" --until="$today 23:59:59" --grep='^publish: ' --format='%h %s' -1)"
   if [ -n "$hit" ]; then
-    echo "skip: 今週は公開済みです（${hit}）"
+    echo "skip: 第${week_no}週は公開済みです（${hit}）"
     exit 1
   fi
-  echo "run: $monday からの週に、まだ公開の commit がありません"
+  echo "run: 第${week_no}週（${since} から）に、まだ公開の commit がありません"
   ;;
 *)
-  echo "usage: sh scripts/bot-precheck.sh monday|friday [YYYY-MM-DD]" >&2
+  echo "usage: sh scripts/bot-precheck.sh start|friday [YYYY-MM-DD]" >&2
   exit 2
   ;;
 esac
