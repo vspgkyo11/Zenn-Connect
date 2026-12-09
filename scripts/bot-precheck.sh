@@ -25,6 +25,13 @@ friday_day="$(echo "$friday" | cut -c9-10 | sed 's/^0//')"
 month_first="$(echo "$friday" | cut -c1-7)-01"
 week_no="$(((friday_day - 1) / 7 + 1))"
 
+# 1月: 最初の週が 1/1〜1/3（年始の休み）だけなら、その週は数えず、翌週を第1週にする
+if [ "$(echo "$friday" | cut -c6-7)" = 01 ]; then
+  first_friday_day="$((1 + (5 - $(weekday "$month_first") + 7) % 7))"
+  [ "$first_friday_day" -gt 3 ] || week_no="$((week_no - 1))"
+fi
+[ "$week_no" -ge 1 ] || { echo "skip: ${today} の週は年始の休みです"; exit 1; }
+
 case "$mode" in
 start)
   [ "$wd" -le 5 ] || { echo "skip: ${today} は平日ではありません"; exit 1; }
