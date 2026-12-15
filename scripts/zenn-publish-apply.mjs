@@ -582,7 +582,7 @@ async function submitForm({ article, url, postDate, category, dryRun, headed }) 
     }
 
     await page.locator('[role="button"]').filter({ hasText: /^送信$|^Submit$/ }).first().click();
-    await page.waitForURL(/formResponse/, { timeout: 30_000 }).catch(() => {});
+    await waitForSubmitResult(page, { headed, slug: article.slug });
     const body = await page.locator("body").innerText();
     await screenshot(page, `${article.slug}-submitted`);
     if (!/回答を記録しました|response has been recorded/i.test(body) && !page.url().includes("formResponse")) {
@@ -595,6 +595,46 @@ async function submitForm({ article, url, postDate, category, dryRun, headed }) 
   } finally {
     await context.close();
   }
+}
+
+// reCAPTCHA の画像認証が、画面に見えているか（bframe の iframe が見えているときだけ「表示中」とみなす）
+async function isCaptchaShown(page) {
+  const frames = page.locator('iframe[src*="recaptcha"][src*="bframe"]');
+  const n = await frames.count();
+  for (let i = 0; i < n; i++) {
+    if (await frames.nth(i).isVisible().catch(() => false)) return true;
+  }
+  return false;
+}
+
+// 「送信」を押したあとの待機。reCAPTCHA は機械では解かず、人間が解くまで一時停止する。
+// 解いている途中でブラウザを閉じてしまわないよう、画面が出ている間はタイムアウトにしない（最大 10 分）。
+async function waitForSubmitResult(page, { headed, slug }) {
+  const MANUAL_WAIT_MS = 10 * 60_000;
+  await page.waitForURL(/formResponse/, { timeout: 30_000 }).catch(() => {});
+  if (page.url().includes("formResponse")) return;
+
+  const captcha = await isCaptchaShown(page);
+  if (!headed) {
+    await screenshot(page, `${slug}-captcha`);
+    throw new Error(
+      captcha
+        ? "reCAPTCHA が表示されました。ブラウザを表示する --headed を付けて実行し、ご自身で解いてください（自動では解きません）"
+        : "送信完了画面を確認できませんでした。--headed を付けて、画面を見ながら実行してください",
+    );
+  }
+
+  await screenshot(page, `${slug}-waiting-human`);
+  process.stdout.write("\x07"); // ターミナルのベルで知らせる
+  log(
+    captcha
+      ? "🛑 reCAPTCHA（画像認証）が表示されています。ブラウザの画面で、ご自身で解いてください。完了するまで一時停止します（最大 10 分）。画面は閉じません"
+      : "🛑 送信がまだ完了していません。ブラウザの画面を確認して、必要な操作をご自身で行ってください。完了するまで待機します（最大 10 分）。画面は閉じません",
+  );
+  await page.waitForURL(/formResponse/, { timeout: MANUAL_WAIT_MS }).catch(() => {
+    throw new Error("10 分待ちましたが、送信完了画面になりませんでした。画面とスクリーンショットを確認してください");
+  });
+  log("▶️  人間の操作を確認できたので、再開します");
 }
 
 async function checkFormAccess({ headed }) {
