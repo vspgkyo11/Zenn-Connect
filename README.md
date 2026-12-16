@@ -32,3 +32,13 @@ npm run publish:apply -- login                         # 初回のみ：Google �
 npm run publish:apply -- list                          # 未公開記事の一覧
 npm run publish:apply -- run --slug 202610-security-hacking-openai --category "セキュリティ" --headed   # 今すぐ公開して申請
 ```
+
+## 現状・ステータス（2026-12-16確認）
+
+- ステータス: アクティブ・運用中。記事公開の自動化（publish:apply）を使用し、直近では reCAPTCHA 出現時に一時停止して人間の操作を待つ修正を実施（2026-12-15）。
+- 開いているIssue: なし。
+
+## 課題・TODO
+
+- 公開自動化の外部要因（reCAPTCHA等）への追従。
+- 記事一覧インデックスの定期更新。
